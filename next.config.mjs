@@ -46,16 +46,14 @@ const nextConfig = {
 const sentryConfig = {
   org: 'mikecebul',
   project: process.env.NEXT_PUBLIC_IS_LIVE === 'false' ? 'drug-test-branch-test' : 'drug-test-mi',
-  sentryUrl: 'https://monitor.mikecebul.com/',
+  sentryUrl: 'https://sentry.io/',
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: !process.env.CI,
   widenClientFileUpload: true,
   reactComponentAnnotation: {
     enabled: true,
   },
-  hideSourceMaps: true,
   disableLogger: true,
-  automaticVercelMonitors: true,
 }
 
 export default withSentryConfig(withPayload(nextConfig, { devBundleServerPackages: false }), sentryConfig)

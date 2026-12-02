@@ -27,7 +27,7 @@ export interface CreateAdminAlertParams {
  * - Notification history update failures
  * - Data integrity issues
  *
- * Lower-priority errors should be tracked in Sentry/Glitchtip only.
+ * Lower-priority errors should be tracked in Sentry.
  *
  * @example
  * await createAdminAlert(payload, {

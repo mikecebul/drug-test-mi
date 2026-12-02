@@ -6,7 +6,7 @@ import type { CollectionConfig } from 'payload'
  * Tracks business-critical failures that require admin attention.
  * Designed for high-severity issues only (email failures, data integrity issues, etc.)
  *
- * Lower-priority errors should be tracked in Sentry/Glitchtip.
+ * Lower-priority errors should be tracked in Sentry.
  */
 export const AdminAlerts: CollectionConfig = {
   slug: 'admin-alerts',
