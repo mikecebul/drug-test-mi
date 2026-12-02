@@ -189,9 +189,9 @@ Payload S3 storage plugin is used for media and private media storage (including
 
 Payload Stripe plugin is enabled for payment-related form flows/webhooks.
 
-### Sentry / Glitchtip
+### Sentry
 
-Sentry plugin is configured in Payload and can be enabled/configured via environment variables as needed.
+The Next.js SDK sends browser and server errors to the project configured by `NEXT_PUBLIC_SENTRY_DSN`. See [Production Secrets](docs/production-secrets.md) for the GitHub Actions setting.
 
 ## Local Development Setup
 
@@ -436,7 +436,7 @@ Examples:
 - Stripe: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOKS_ENDPOINT_SECRET`
 - Cal.com: `CALCOM_WEBHOOK_SECRET`
 - Google Maps: `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`
-- Sentry/Glitchtip: `SENTRY_AUTH_TOKEN`
+- Sentry: `NEXT_PUBLIC_SENTRY_DSN`
 
 ### Seed / import helpers
 

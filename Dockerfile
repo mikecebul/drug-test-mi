@@ -43,7 +43,6 @@ RUN --mount=type=secret,id=DATABASE_URI,env=DATABASE_URI \
   --mount=type=secret,id=NEXT_PUBLIC_UPLOAD_PREFIX,env=NEXT_PUBLIC_UPLOAD_PREFIX \
   --mount=type=secret,id=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY,env=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
   --mount=type=secret,id=PAYLOAD_SECRET,env=PAYLOAD_SECRET \
-  --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN \
   if [ -f pnpm-lock.yaml ]; then \
   pnpm run build; \
   else \
