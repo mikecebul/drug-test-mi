@@ -44,12 +44,10 @@ const nextConfig = {
 
 // Sentry Configuration
 const sentryConfig = {
-  org: 'mikecebul',
-  project: process.env.NEXT_PUBLIC_IS_LIVE === 'false' ? 'drug-test-branch-test' : 'drug-test-mi',
-  sentryUrl: 'https://sentry.io/',
-  authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: !process.env.CI,
-  widenClientFileUpload: true,
+  sourcemaps: { disable: true },
+  release: { create: false, finalize: false },
+  useRunAfterProductionCompileHook: false,
   reactComponentAnnotation: {
     enabled: true,
   },

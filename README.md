@@ -191,7 +191,7 @@ Payload Stripe plugin is enabled for payment-related form flows/webhooks.
 
 ### Sentry
 
-The Next.js SDK sends browser and server errors to the project configured by `NEXT_PUBLIC_SENTRY_DSN`. Production Docker builds use `SENTRY_AUTH_TOKEN` to upload source maps. See [Production Secrets](docs/production-secrets.md) for the GitHub Actions settings.
+The Next.js SDK sends browser and server errors to the project configured by `NEXT_PUBLIC_SENTRY_DSN`. See [Production Secrets](docs/production-secrets.md) for the GitHub Actions setting.
 
 ## Local Development Setup
 
@@ -436,7 +436,7 @@ Examples:
 - Stripe: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOKS_ENDPOINT_SECRET`
 - Cal.com: `CALCOM_WEBHOOK_SECRET`
 - Google Maps: `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`
-- Sentry: `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`
+- Sentry: `NEXT_PUBLIC_SENTRY_DSN`
 
 ### Seed / import helpers
 

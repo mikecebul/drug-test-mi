@@ -22,12 +22,12 @@ Use `env/production.env.example` as the maintained inventory of:
 ## Sync process
 
 1. Update the value in Dokploy/server first.
-2. For variables listed under `GitHub Docker build inputs`, use the corresponding GitHub Actions secret. Sentry's secret names are listed below.
+2. For variables listed under `GitHub Docker build inputs`, use the matching GitHub Actions secret.
 3. Run `node scripts/validate-production-env.mjs` before shipping Docker or workflow changes.
 
-## Sentry build credentials
+## Sentry DSN
 
-In the GitHub Actions `production` environment, set `SENTRY_CLOUD_DSN` to the Sentry project's DSN and `SENTRY_CLOUD_AUTH_TOKEN` to the Sentry organization token for CI source map uploads. The Docker build receives those values as `NEXT_PUBLIC_SENTRY_DSN` and `SENTRY_AUTH_TOKEN`. Next.js embeds the DSN in the published image, so a DSN change requires a new build. Keep the upload token in GitHub Actions.
+In the GitHub Actions `production` environment, set `NEXT_PUBLIC_SENTRY_DSN` to the Sentry project's DSN. Next.js embeds the DSN at build time, so a DSN change requires a new image build. Build-time source map uploads are disabled.
 
 ## Random-testing runtime values
 
