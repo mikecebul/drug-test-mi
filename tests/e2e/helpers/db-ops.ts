@@ -472,6 +472,7 @@ async function seedGuidedScheduleFixtures(ctx: FixtureContext): Promise<GuidedSc
     status?: 'confirmed' | 'cancelled' | 'pending'
     relatedClient?: string
     scheduledTestType?: TestTypeValue
+    webhookData?: Record<string, unknown>
     payment?: {
       amountDue?: number
       amountPaid?: number
@@ -502,12 +503,9 @@ async function seedGuidedScheduleFixtures(ctx: FixtureContext): Promise<GuidedSc
         payment: args.payment,
         sampleCollection: args.sampleCollection || { status: 'pending' },
         calcomBookingId: `e2e-${ctx.runId}-${randomUUID()}`,
-        customInputs: {
-          phone: {
-            value: '248-555-0101',
-          },
-        },
-        createdViaWebhook: false,
+        customInputs: args.webhookData ? { notes: 'First appointment' } : { phone: { value: '248-555-0101' } },
+        webhookData: args.webhookData,
+        createdViaWebhook: Boolean(args.webhookData),
       },
       overrideAccess: true,
     })
@@ -535,6 +533,12 @@ async function seedGuidedScheduleFixtures(ctx: FixtureContext): Promise<GuidedSc
     startTime: atTodayHour(10),
     status: 'pending',
     scheduledTestType: '11-panel-lab',
+    webhookData: {
+      triggerEvent: 'BOOKING_REQUESTED',
+      payload: {
+        responses: { attendeePhoneNumber: { label: 'Phone Number', value: '+1 231-555-0102' } },
+      },
+    },
     payment: {
       amountDue: 40,
       amountPaid: 0,

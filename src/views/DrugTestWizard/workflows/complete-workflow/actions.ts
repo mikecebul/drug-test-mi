@@ -6,6 +6,7 @@ import Stripe from 'stripe'
 import type { Booking as PayloadBooking, Client, Court, Employer, Payment } from '@/payload-types'
 import { APP_TIMEZONE, getAppTimezoneDayWindow } from '@/lib/date-utils'
 import { getBookingGenderFromInputs } from '@/lib/client-gender'
+import { getCalcomBookingPhone } from '@/lib/calcom-booking-phone'
 import { revalidateBookingViews } from '@/utilities/revalidateBookingViews'
 import { getRecipients } from '@/collections/DrugTests/email/recipients'
 import { headers } from 'next/headers'
@@ -412,26 +413,6 @@ function splitName(name: string) {
   }
 }
 
-function getPhoneFromCustomInputs(customInputs: unknown): string {
-  if (!customInputs || typeof customInputs !== 'object') return ''
-  const values = Object.values(customInputs as Record<string, unknown>)
-
-  for (const value of values) {
-    if (typeof value === 'string' && /\d{3}/.test(value) && value.replace(/\D/g, '').length >= 10) {
-      return value
-    }
-
-    if (value && typeof value === 'object' && 'value' in value && typeof value.value === 'string') {
-      const nestedValue = value.value
-      if (/\d{3}/.test(nestedValue) && nestedValue.replace(/\D/g, '').length >= 10) {
-        return nestedValue
-      }
-    }
-  }
-
-  return ''
-}
-
 async function getFirstDrugTestDates(payload: Payload, clientIds: string[]) {
   const datesByClientId = new Map<string, string>()
   if (clientIds.length === 0) return datesByClientId
@@ -613,7 +594,7 @@ export async function getTodaysCollectionBookings(req?: AdminPayloadRequest) {
         endTime: booking.endTime as string,
         attendeeName: booking.attendeeName as string,
         attendeeEmail: booking.attendeeEmail as string,
-        attendeePhone: getPhoneFromCustomInputs(booking.customInputs),
+        attendeePhone: getCalcomBookingPhone(booking),
         gender:
           client?.gender === 'male' || client?.gender === 'female' || client?.gender === 'prefer-not-to-say'
             ? client.gender
@@ -1067,7 +1048,7 @@ export async function getBookingRegistrationDefaults(bookingId: string) {
     lastName,
     email: booking.attendeeEmail || '',
     gender: getCalcomBookingGender(booking),
-    phone: getPhoneFromCustomInputs(booking.customInputs),
+    phone: getCalcomBookingPhone(booking),
   }
 }
 

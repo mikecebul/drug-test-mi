@@ -75,6 +75,25 @@ describe('Cal.com webhook helpers', () => {
     }
   })
 
+  test('keeps the booking phone when a later payment webhook omits it', () => {
+    const created = buildCalcomBookingData(
+      createWebhook({
+        payload: {
+          customInputs: { gender: { value: 'Male' } },
+          responses: { attendeePhoneNumber: { value: '+1 (231) 555-0102' } },
+        },
+      }),
+    )
+    expect(created.customInputs).toMatchObject({ attendeePhoneNumber: '2315550102', gender: { value: 'Male' } })
+
+    const paid = buildCalcomBookingData(
+      createWebhook({ triggerEvent: 'BOOKING_PAID', payload: { responses: { name: 'Taylor Client' } } }),
+      null,
+      created,
+    )
+    expect(paid.customInputs).toMatchObject({ attendeePhoneNumber: '2315550102' })
+  })
+
   test('maps Cal.com reschedules to the original and new booking UIDs', () => {
     const webhook = createWebhook({
       triggerEvent: 'BOOKING_RESCHEDULED',

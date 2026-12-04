@@ -437,6 +437,18 @@ test.describe("Wizard Today's Schedule", () => {
     }
   })
 
+  test('prefills an editable booking phone when registering a first-test client', async ({ page }) => {
+    await scheduleCardButton(page, scheduleFixtures.bookings.unlinked.attendeeName).click()
+    await page.getByRole('button', { name: /Choose or Register Client/i }).click()
+    const clientDrawer = page.getByRole('dialog', { name: 'Choose client' })
+    await clientDrawer.getByRole('button', { name: 'Register new client' }).click()
+    const phone = page.getByLabel('Phone Number')
+    await expect(phone).toHaveValue('(231) 555-0102')
+    await phone.fill('2485550103')
+    await phone.blur()
+    await expect(phone).toHaveValue('(248) 555-0103')
+  })
+
   test('opens the correct next step from each schedule card', async ({ page }) => {
     await scheduleCardButton(page, scheduleFixtures.bookings.unlinked.attendeeName).click()
     await expect(page.getByRole('heading', { name: 'Review Client & Appointment' })).toBeVisible()
