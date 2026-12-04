@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAppForm } from '@/blocks/Form/hooks/form'
 import { toast } from 'sonner'
+import { formatPhoneNumber } from '@/lib/client-utils'
 import { useQueryState, parseAsStringLiteral, parseAsString } from 'nuqs'
 import { useQueryClient } from '@tanstack/react-query'
 import { getRegisterClientFormOpts } from './shared-form'
@@ -94,19 +95,32 @@ export function RegisterClientWorkflow({ onBack }: RegisterClientWorkflowProps) 
 
   useEffect(() => {
     if (!bookingId) return
-    if (form.state.values.personalInfo.firstName || form.state.values.accountInfo.email) return
+    let active = true
 
     getBookingRegistrationDefaults(bookingId)
       .then((defaults) => {
-        if (defaults.firstName) form.setFieldValue('personalInfo.firstName', defaults.firstName)
-        if (defaults.lastName) form.setFieldValue('personalInfo.lastName', defaults.lastName)
-        if (defaults.email) form.setFieldValue('accountInfo.email', defaults.email)
-        if (defaults.gender) form.setFieldValue('personalInfo.gender', defaults.gender)
-        if (defaults.phone) form.setFieldValue('personalInfo.phone', defaults.phone)
+        if (!active) return
+        if (!form.state.values.personalInfo.firstName && !form.state.values.accountInfo.email) {
+          if (defaults.firstName) form.setFieldValue('personalInfo.firstName', defaults.firstName)
+          if (defaults.lastName) form.setFieldValue('personalInfo.lastName', defaults.lastName)
+          if (defaults.email) form.setFieldValue('accountInfo.email', defaults.email)
+          if (defaults.gender) form.setFieldValue('personalInfo.gender', defaults.gender)
+        }
+        if (
+          defaults.phone &&
+          !form.getFieldValue('personalInfo.phone') &&
+          !form.getFieldMeta('personalInfo.phone')?.isDirty
+        ) {
+          form.setFieldValue('personalInfo.phone', formatPhoneNumber(defaults.phone))
+        }
       })
       .catch((error) => {
-        console.error('Failed to load booking registration defaults:', error)
+        if (active) console.error('Failed to load booking registration defaults:', error)
       })
+
+    return () => {
+      active = false
+    }
   }, [bookingId, form])
 
   // Guard against skipping into a later step without required base data

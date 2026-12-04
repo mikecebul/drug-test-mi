@@ -1,3 +1,4 @@
+import { getCalcomBookingPhone, getCalcomPayloadPhone } from '@/lib/calcom-booking-phone'
 import crypto from 'crypto'
 import type { RequiredDataFromCollectionSlug } from 'payload'
 export {
@@ -127,6 +128,7 @@ type ExistingBookingData = {
   calcomPaymentId?: string | null
   eventTypeId?: number | null
   customInputs?: CalcomBookingData['customInputs']
+  webhookData?: CalcomBookingData['webhookData']
 }
 
 export const handledCalcomBookingEvents = new Set<CalcomWebhookTrigger>([
@@ -408,6 +410,16 @@ export function buildCalcomBookingData(
   const endTime =
     payload.endTime || payload.end || payload.startTime || payload.start || existingBooking?.endTime || startTime
 
+  const phone = getCalcomPayloadPhone(payload) || (existingBooking ? getCalcomBookingPhone(existingBooking) : '')
+  const customInputs = payload.customInputs || payload.responses || existingBooking?.customInputs || null
+  // Keep the phone available when later payment or status webhooks omit it.
+  const storedCustomInputs = phone
+    ? {
+        ...(customInputs && typeof customInputs === 'object' && !Array.isArray(customInputs) ? customInputs : {}),
+        attendeePhoneNumber: phone,
+      }
+    : customInputs
+
   const bookingData: CalcomBookingData = {
     title: payload.title || existingBooking?.title || 'Drug test appointment',
     type: payload.type || existingBooking?.type || 'calcom-booking',
@@ -437,10 +449,7 @@ export function buildCalcomBookingData(
     calcomRescheduledFromId: rescheduleUid || null,
     calcomPaymentId: paymentId || existingBooking?.calcomPaymentId || null,
     eventTypeId: payload.eventTypeId ?? existingBooking?.eventTypeId ?? null,
-    customInputs: (payload.customInputs ||
-      payload.responses ||
-      existingBooking?.customInputs ||
-      null) as CalcomBookingData['customInputs'],
+    customInputs: storedCustomInputs as CalcomBookingData['customInputs'],
     webhookData: webhookData as unknown as CalcomBookingData['webhookData'],
     createdViaWebhook: true,
   }
