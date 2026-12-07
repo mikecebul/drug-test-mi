@@ -21,7 +21,7 @@ import { collectionDateInDetroit, currentBillingMonth } from '@/lib/referral-inv
 
 type Referral = { id: string; name: string; relationTo: 'courts' | 'employers'; billingEmail: string }
 type Preview = {
-  referral: { name: string; billingEmail: string | null }
+  referral: { name: string; billingEmail: string | null; billingCc: string[] }
   items: Array<{ clientName: string; collectionDate: string; testType: string; amount: number }>
   amount: number
   unappliedAmount: number
@@ -35,6 +35,7 @@ type Preview = {
     amount: number
     status: string
     billingEmail: string
+    billingCc: string[]
     emailSentAt: string | null
     paidAt: string | null
     paymentMethod: 'stripe' | 'check' | null
@@ -329,6 +330,11 @@ export function ReferralBillingClient({ referrals }: { referrals: Referral[] }) 
                     To: {preview.referral.billingEmail || 'No billing email'} · Status:{' '}
                     {preview.upcoming ? 'Preview through today' : preview.status}
                   </p>
+                  {preview.referral.billingCc.length > 0 && (
+                    <p className="text-muted-foreground text-sm">
+                      Current invoice CC: {preview.referral.billingCc.join(', ')}
+                    </p>
+                  )}
                   {preview.emailSentAt && (
                     <p className="text-muted-foreground text-sm">
                       PDF emailed {new Date(preview.emailSentAt).toLocaleString()}.
@@ -495,6 +501,9 @@ export function ReferralBillingClient({ referrals }: { referrals: Referral[] }) 
                               ? ` by check${invoice.checkNumber ? ` #${invoice.checkNumber}` : ''}`
                               : ''}
                           </p>
+                          {invoice.billingCc.length > 0 && (
+                            <p className="text-muted-foreground text-sm">CC: {invoice.billingCc.join(', ')}</p>
+                          )}
                           {invoice.replacesInvoiceNumber && (
                             <p className="text-muted-foreground text-sm">Replaces {invoice.replacesInvoiceNumber}</p>
                           )}

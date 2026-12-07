@@ -22,6 +22,14 @@ export const ReferralInvoices: CollectionConfig = {
     { name: 'billingMonth', type: 'text', required: true, index: true },
     { name: 'referral', type: 'relationship', relationTo: ['courts', 'employers'], required: true, index: true },
     { name: 'billingEmail', type: 'email', required: true },
+    {
+      name: 'billingCc',
+      label: 'Invoice CC',
+      type: 'array',
+      maxRows: 2,
+      admin: { readOnly: true, description: 'Addresses copied when this invoice PDF was emailed.' },
+      fields: [{ name: 'email', type: 'email', required: true }],
+    },
     { name: 'amount', type: 'number', required: true, min: 0 },
     {
       name: 'unappliedAmount',
