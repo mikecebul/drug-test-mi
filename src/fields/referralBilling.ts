@@ -36,6 +36,20 @@ export const referralBillingFields: Field[] = [
         },
       },
       {
+        name: 'billingCc',
+        label: 'Invoice CC',
+        type: 'array',
+        maxRows: 2,
+        access: { create: adminFieldAccess, read: adminFieldAccess, update: adminFieldAccess },
+        labels: { singular: 'CC address', plural: 'CC addresses' },
+        admin: {
+          condition: (_, siblingData) => Boolean(siblingData?.isBillable),
+          description:
+            'Optional. Up to two authorized billing recipients will receive a copy of the monthly invoice PDF. This does not change who receives test results.',
+        },
+        fields: [{ name: 'email', type: 'email', required: true }],
+      },
+      {
         name: 'stripeCustomerId',
         type: 'text',
         access: { create: adminFieldAccess, read: adminFieldAccess, update: adminFieldAccess },

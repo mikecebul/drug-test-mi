@@ -15,6 +15,21 @@ type InvoiceItem = NonNullable<ReferralInvoice['items']>[number]
 const PAGE_SIZE = 100
 const STRIPE_ITEM_LIMIT = 250
 
+function invoiceCcAddresses(rows: Referral['billingCc'], billingEmail: string | null | undefined) {
+  const seen = new Set([billingEmail?.trim().toLowerCase()])
+  const addresses: string[] = []
+  for (const { email } of rows || []) {
+    const address = email?.trim()
+    if (!address) continue
+    const key = address.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    addresses.push(address)
+    if (addresses.length === 2) break
+  }
+  return addresses
+}
+
 function idOf(value: unknown): string | null {
   if (typeof value === 'string' || typeof value === 'number') return String(value)
   if (value && typeof value === 'object' && 'id' in value) return idOf(value.id)
@@ -177,6 +192,7 @@ export async function previewReferralInvoice(
       name: referral.name,
       isBillable: Boolean(referral.isBillable),
       billingEmail: referral.billingEmail || null,
+      billingCc: invoiceCcAddresses(referral.billingCc, referral.billingEmail),
     },
     billingKey,
     month,
@@ -192,6 +208,7 @@ export async function previewReferralInvoice(
       amount: invoice.amount,
       status: invoice.status,
       billingEmail: invoice.billingEmail,
+      billingCc: invoiceCcAddresses(invoice.billingCc, invoice.billingEmail),
       emailSentAt: invoice.emailSentAt || null,
       paidAt: invoice.paidAt || null,
       paymentMethod: invoice.paymentMethod || null,
@@ -218,7 +235,7 @@ export async function previewReferralInvoice(
 async function emailReferralInvoice(
   payload: Payload,
   invoice: ReferralInvoice,
-  referralName: string,
+  referral: { relationTo: ReferralCollection; id: string; name: string },
   stripeInvoice: Stripe.Invoice,
 ) {
   if (!stripeInvoice.id) throw new Error('Stripe did not return an invoice ID.')
@@ -233,7 +250,7 @@ async function emailReferralInvoice(
   if (bytes.length > 15_000_000 || bytes.subarray(0, 5).toString() !== '%PDF-')
     throw new Error('Stripe returned an invalid or oversized invoice PDF.')
   const email = await buildReferralInvoiceEmail({
-    referralName,
+    referralName: referral.name,
     month: invoice.billingMonth,
     amount: invoice.amount,
     invoiceNumber: stripeInvoice.number,
@@ -242,8 +259,14 @@ async function emailReferralInvoice(
     replacesInvoiceNumber: invoice.replacesInvoiceNumber || null,
   })
   const recipients = resolveOutboundNotificationRecipients([invoice.billingEmail])
+  // Re-read the CC list just before delivery so a removed recipient is not copied on a retry.
+  const currentReferral = recipients.redirected
+    ? null
+    : await payload.findByID({ collection: referral.relationTo, id: referral.id, depth: 0 })
+  const cc = currentReferral?.isBillable ? invoiceCcAddresses(currentReferral.billingCc, invoice.billingEmail) : []
   await payload.sendEmail({
     to: recipients.recipients,
+    ...(cc.length ? { cc } : {}),
     from: payload.email.defaultFromAddress,
     subject: prefixNonLiveEmailSubject(email.subject),
     html: email.html,
@@ -260,6 +283,7 @@ async function emailReferralInvoice(
       invoicePdfUrl: pdfUrl,
       sentAt: invoice.sentAt || new Date().toISOString(),
       emailSentAt: new Date().toISOString(),
+      billingCc: cc.map((email) => ({ email })),
     },
   })
 }
@@ -352,7 +376,12 @@ export async function sendReferralInvoice(
     }
     if (stripeInvoice.status !== 'open')
       throw new Error(`Stripe invoice ${stripeInvoice.id} is ${stripeInvoice.status}.`)
-    await emailReferralInvoice(payload, invoice, preview.referral.name, stripeInvoice)
+    await emailReferralInvoice(
+      payload,
+      invoice,
+      { relationTo, id: referralId, name: preview.referral.name },
+      stripeInvoice,
+    )
     await linkInvoiceTests(payload, invoice)
     return { status: 'sent' as const, billingKey: preview.billingKey, stripeInvoiceId: stripeInvoice.id }
   }
@@ -474,7 +503,7 @@ export async function sendReferralInvoice(
     await settleReferralInvoice(payload, stripeInvoice)
     return { status: 'paid' as const, billingKey: preview.billingKey, stripeInvoiceId: stripeInvoice.id }
   }
-  await emailReferralInvoice(payload, invoice, referral.name, stripeInvoice)
+  await emailReferralInvoice(payload, invoice, { relationTo, id: referralId, name: referral.name }, stripeInvoice)
   await linkInvoiceTests(payload, invoice)
   return { status: 'sent' as const, billingKey: preview.billingKey, stripeInvoiceId: stripeInvoice.id }
 }

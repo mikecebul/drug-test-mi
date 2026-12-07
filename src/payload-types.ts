@@ -1714,6 +1714,15 @@ export interface Court {
    */
   billingEmail?: string | null;
   /**
+   * Optional. Up to two authorized billing recipients will receive a copy of the monthly invoice PDF. This does not change who receives test results.
+   */
+  billingCc?:
+    | {
+        email: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
    * Stripe customer linked to this referral.
    */
   stripeCustomerId?: string | null;
@@ -1763,6 +1772,15 @@ export interface Employer {
    * Monthly invoice PDFs are emailed by MI Drug Test to this address. This is separate from result notification contacts.
    */
   billingEmail?: string | null;
+  /**
+   * Optional. Up to two authorized billing recipients will receive a copy of the monthly invoice PDF. This does not change who receives test results.
+   */
+  billingCc?:
+    | {
+        email: string;
+        id?: string | null;
+      }[]
+    | null;
   /**
    * Stripe customer linked to this referral.
    */
@@ -2221,6 +2239,15 @@ export interface ReferralInvoice {
         value: string | Employer;
       };
   billingEmail: string;
+  /**
+   * Addresses copied when this invoice PDF was emailed.
+   */
+  billingCc?:
+    | {
+        email: string;
+        id?: string | null;
+      }[]
+    | null;
   amount: number;
   /**
    * Invoice payment that could not be applied to test balances. Review for a referral refund or credit.
@@ -4068,6 +4095,12 @@ export interface CourtsSelect<T extends boolean = true> {
   isActive?: T;
   isBillable?: T;
   billingEmail?: T;
+  billingCc?:
+    | T
+    | {
+        email?: T;
+        id?: T;
+      };
   stripeCustomerId?: T;
   clients?: T;
   updatedAt?: T;
@@ -4090,6 +4123,12 @@ export interface EmployersSelect<T extends boolean = true> {
   isActive?: T;
   isBillable?: T;
   billingEmail?: T;
+  billingCc?:
+    | T
+    | {
+        email?: T;
+        id?: T;
+      };
   stripeCustomerId?: T;
   clients?: T;
   updatedAt?: T;
@@ -4104,6 +4143,12 @@ export interface ReferralInvoicesSelect<T extends boolean = true> {
   billingMonth?: T;
   referral?: T;
   billingEmail?: T;
+  billingCc?:
+    | T
+    | {
+        email?: T;
+        id?: T;
+      };
   amount?: T;
   unappliedAmount?: T;
   status?: T;

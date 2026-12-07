@@ -14,7 +14,11 @@ import {
   syncReferralInvoicePayment,
 } from './referral-invoices'
 
-function mockPayload(priorInvoice?: Record<string, unknown>, pendingPayment?: Record<string, unknown>) {
+function mockPayload(
+  priorInvoice?: Record<string, unknown>,
+  pendingPayment?: Record<string, unknown>,
+  billingCc?: Array<{ email: string }>,
+) {
   let invoice: Record<string, unknown> | null = priorInvoice || null
   const find = vi.fn(
     async ({ collection, where }: { collection: string; where?: { billingKey?: { equals: string } } }) => {
@@ -54,6 +58,7 @@ function mockPayload(priorInvoice?: Record<string, unknown>, pendingPayment?: Re
     name: 'North Court',
     isBillable: true,
     billingEmail: 'billing@court.test',
+    billingCc,
   }))
   const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
     invoice = { ...data, id: 'invoice-1' }
@@ -89,7 +94,10 @@ describe('monthly referral invoicing', () => {
       }),
     )
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
 
   it('uses the completed Detroit billing month and DST aware cutoff', () => {
     expect(currentBillingMonth(new Date('2026-09-01T01:00:00Z'))).toBe('2026-08')
@@ -252,10 +260,15 @@ describe('monthly referral invoicing', () => {
   })
 
   it('creates, itemizes, and emails one PDF invoice, then leaves it sent on a repeat request', async () => {
-    const { payload, create, update } = mockPayload(undefined, {
-      id: 'pending-checkout',
-      stripeCheckoutSessionId: 'cs_old',
-    })
+    vi.stubEnv('NEXT_PUBLIC_IS_LIVE', 'true')
+    vi.stubEnv('EMAIL_TEST_MODE', 'false')
+    const cc = ['clerk@court.test', 'finance@court.test']
+    const { payload, create, update } = mockPayload(
+      undefined,
+      { id: 'pending-checkout', stripeCheckoutSessionId: 'cs_old' },
+      cc.map((email) => ({ email })),
+    )
+    expect((await previewReferralInvoice(payload, 'courts', 'court-1', '2026-08')).referral.billingCc).toEqual(cc)
     const stripe = {
       checkout: {
         sessions: {
@@ -317,10 +330,17 @@ describe('monthly referral invoicing', () => {
     expect(payload.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         from: 'website@midrugtest.com',
-        to: expect.any(Array),
+        to: ['billing@court.test'],
+        cc,
         attachments: [expect.objectContaining({ contentType: 'application/pdf' })],
       }),
     )
+    const sent = await previewReferralInvoice(payload, 'courts', 'court-1', '2026-08')
+    expect(sent.history[0].billingCc).toEqual(cc)
+    expect(stripe.customers.update).toHaveBeenCalledWith('cus_1', {
+      name: 'North Court',
+      email: 'billing@court.test',
+    })
     expect(stripe.invoices.sendInvoice).not.toHaveBeenCalled()
     expect(stripe.invoices.update).not.toHaveBeenCalled()
     await sendReferralInvoice(payload, 'courts', 'court-1', '2026-08', stripe as unknown as Stripe)
@@ -374,7 +394,10 @@ describe('monthly referral invoicing', () => {
   })
 
   it('retries email delivery after the invoice is finalized without creating another Stripe invoice', async () => {
-    const { payload, create } = mockPayload()
+    vi.stubEnv('NEXT_PUBLIC_IS_LIVE', 'true')
+    vi.stubEnv('EMAIL_TEST_MODE', 'false')
+    const billingCc = [{ email: 'old-clerk@court.test' }]
+    const { payload, create } = mockPayload(undefined, undefined, billingCc)
     const finalized = {
       id: 'in_1',
       status: 'open',
@@ -406,11 +429,13 @@ describe('monthly referral invoicing', () => {
     ).rejects.toThrow('SMTP unavailable')
     expect((await previewReferralInvoice(payload, 'courts', 'court-1', '2026-08')).status).toBe('preparing')
     expect(create).toHaveBeenCalledTimes(1)
+    billingCc[0] = { email: 'new-clerk@court.test' }
     const result = await sendReferralInvoice(payload, 'courts', 'court-1', '2026-08', stripe as unknown as Stripe)
     expect(result.status).toBe('sent')
     expect(stripe.invoices.create).toHaveBeenCalledTimes(1)
     expect(stripe.invoices.finalizeInvoice).toHaveBeenCalledTimes(1)
     expect(payload.sendEmail).toHaveBeenCalledTimes(2)
+    expect(payload.sendEmail).toHaveBeenLastCalledWith(expect.objectContaining({ cc: ['new-clerk@court.test'] }))
     expect(stripe.invoices.sendInvoice).not.toHaveBeenCalled()
   })
 
@@ -445,6 +470,45 @@ describe('monthly referral invoicing', () => {
     })
     expect(stripe.invoices.update).not.toHaveBeenCalled()
     expect(payload.sendEmail).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { mode: 'live', to: ['billing@court.test'], cc: ['clerk@court.test'] },
+    { mode: 'test', to: ['test-billing@example.test'], cc: [] },
+  ])('routes invoice CC correctly in $mode mode', async ({ mode, to, cc }) => {
+    vi.stubEnv('NEXT_PUBLIC_IS_LIVE', 'true')
+    vi.stubEnv('EMAIL_TEST_MODE', String(mode === 'test'))
+    vi.stubEnv('EMAIL_TEST_ADDRESS', 'test-billing@example.test')
+    const { payload } = mockPayload(
+      {
+        id: 'invoice-1',
+        billingKey: 'courts:court-1:2026-08',
+        billingMonth: '2026-08',
+        status: 'sent',
+        amount: 55,
+        billingEmail: 'billing@court.test',
+        stripeInvoiceId: 'in_1',
+        items: [{ drugTest: 'test-1', amount: 55 }],
+      },
+      undefined,
+      [{ email: 'Billing@Court.Test' }, { email: 'clerk@court.test' }, { email: 'CLERK@court.test' }],
+    )
+    const stripe = {
+      invoices: {
+        retrieve: vi.fn().mockResolvedValue({
+          id: 'in_1',
+          status: 'open',
+          invoice_pdf: 'https://pay.stripe.com/pdf',
+        }),
+      },
+    }
+    await sendReferralInvoice(payload, 'courts', 'court-1', '2026-08', stripe as unknown as Stripe, {
+      emailExisting: true,
+    })
+    const call = vi.mocked(payload.sendEmail).mock.calls[0][0]
+    expect(call.to).toEqual(to)
+    expect(call.cc).toEqual(cc.length ? cc : undefined)
+    expect((await previewReferralInvoice(payload, 'courts', 'court-1', '2026-08')).history[0].billingCc).toEqual(cc)
   })
 
   it('replaces an unpaid invoice with current balances, including an August test added later', async () => {
