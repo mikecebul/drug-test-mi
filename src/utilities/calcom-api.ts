@@ -47,6 +47,7 @@ export type CalcomBookingRecord = {
   attendees?: Array<{ email?: string; name?: string; phoneNumber?: string; timeZone?: string }>
   hosts?: Array<{ email?: string; id?: number; name?: string; timeZone?: string }>
   eventTypeId?: number
+  rescheduledToUid?: string | null
   status?: string
 }
 
@@ -154,6 +155,18 @@ export async function listCalcomBookings(input: {
   }
 
   throw new Error('Cal.com bookings pagination exceeded the 20-page safety limit.')
+}
+
+export async function getCalcomBooking(bookingUid: string): Promise<CalcomBookingRecord> {
+  const apiKey = getRequiredCalcomApiKey()
+  const response = await fetch(`${CALCOM_API_BASE_URL}/bookings/${encodeURIComponent(bookingUid)}`, {
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'cal-api-version': '2024-08-13',
+    },
+    signal: AbortSignal.timeout(5_000),
+  })
+  return parseCalcomResponse<CalcomBookingRecord>(response)
 }
 
 export async function createCalcomBooking(input: {

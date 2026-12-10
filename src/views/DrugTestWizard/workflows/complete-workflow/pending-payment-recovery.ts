@@ -7,7 +7,12 @@ import { APP_TIMEZONE } from '@/lib/date-utils'
 import { getTestTypeBookingLabel } from '@/config/test-types'
 import type { Booking, Client } from '@/payload-types'
 import { getValidatedRandomTestingCalcomEventType } from '@/lib/random-testing/calcom'
-import { cancelCalcomBooking, createCalcomBooking, type CalcomBookingRecord } from '@/utilities/calcom-api'
+import {
+  cancelCalcomBooking,
+  createCalcomBooking,
+  getCalcomBooking,
+  type CalcomBookingRecord,
+} from '@/utilities/calcom-api'
 import { getCalcomBookingActionLinks } from '@/utilities/calcom-booking-action-links'
 import { getCalcomPaymentRecoveryStatus, isPastScheduledBookingTime } from './schedule-utils'
 
@@ -58,7 +63,7 @@ function getStripePaymentIntentId(booking: Booking) {
   return candidates.find((candidate) => candidate?.startsWith('pi_')) || null
 }
 
-async function verifyPaymentStillPending(booking: Booking): Promise<PendingPaymentRecoveryResult | null> {
+function getPendingPaymentIssue(booking: Booking): PendingPaymentRecoveryResult | null {
   const recoveryStatus = getCalcomPaymentRecoveryStatus(booking)
 
   if (recoveryStatus === 'partial') {
@@ -72,11 +77,15 @@ async function verifyPaymentStillPending(booking: Booking): Promise<PendingPayme
   if (recoveryStatus !== 'pending') {
     return {
       success: false,
-      error: 'This appointment is no longer awaiting payment. The schedule has been refreshed.',
+      error: 'This appointment is no longer awaiting payment. Refresh the schedule.',
       refreshRequired: true,
     }
   }
 
+  return null
+}
+
+async function verifyPendingStripePayment(booking: Booking): Promise<PendingPaymentRecoveryResult | null> {
   const paymentIntentId = getStripePaymentIntentId(booking)
   if (!paymentIntentId) return null
 
@@ -129,18 +138,18 @@ async function loadPendingBooking(payload: Payload, bookingId: string) {
     }
   }
 
-  if (booking.status === 'cancelled' || booking.status === 'rescheduled') {
+  if (booking.status !== 'pending' && booking.status !== 'confirmed') {
     return {
       booking,
       issue: {
         success: false,
-        error: 'This appointment is no longer active. The schedule has been refreshed.',
+        error: 'This appointment is no longer active. Refresh the schedule.',
         refreshRequired: true,
       } satisfies PendingPaymentRecoveryResult,
     }
   }
 
-  return { booking, issue: await verifyPaymentStillPending(booking) }
+  return { booking, issue: getPendingPaymentIssue(booking) }
 }
 
 function getClientName(client: Client) {
@@ -335,6 +344,66 @@ async function markLocalBookingCancelled(payload: Payload, bookingId: string) {
   })
 }
 
+async function savePendingBookingCancellation(payload: Payload, booking: Booking, status: 'cancelled' | 'rescheduled') {
+  // A reschedule webhook can change the Cal.com UID on this row while the request is in flight.
+  return payload.db.updateOne({
+    collection: 'bookings',
+    where: {
+      and: [
+        { id: { equals: booking.id } },
+        { calcomBookingId: { equals: booking.calcomBookingId } },
+        { updatedAt: { equals: booking.updatedAt } },
+      ],
+    },
+    data: { status, updatedAt: new Date().toISOString() },
+  })
+}
+
+async function cancelPendingBooking(
+  payload: Payload,
+  bookingId: string,
+  bookingUid: string,
+  now: Date,
+): Promise<PendingPaymentRecoveryResult> {
+  const remoteBooking = await getCalcomBooking(bookingUid).catch(() => null)
+  const alreadyCancelled = remoteBooking?.uid === bookingUid && remoteBooking.status === 'cancelled'
+  const latest = await loadPendingBooking(payload, bookingId)
+  if (latest.issue) return latest.issue
+
+  const bookingChanged = {
+    success: false,
+    error: 'The appointment changed. Refresh the schedule before trying again.',
+    refreshRequired: true,
+  }
+  if (latest.booking.calcomBookingId !== bookingUid) return bookingChanged
+
+  let warning: string | undefined
+  if (!alreadyCancelled) {
+    const paymentIssue = await verifyPendingStripePayment(latest.booking)
+    if (paymentIssue) {
+      payload.logger.warn({ msg: 'Pending-payment cancellation blocked by Stripe verification', bookingId })
+      return paymentIssue
+    }
+
+    const cancellation = await cancelBookingInCalcom(latest.booking, 'Pending payment cancelled by staff', now)
+    if (!cancellation.success) {
+      payload.logger.warn({ msg: 'Cal.com rejected pending-payment cancellation', bookingId })
+      return {
+        success: false,
+        error: cancellation.error,
+        fallbackHref: getCalcomBookingActionLinks({ calcomBookingId: bookingUid }).cancelHref,
+      }
+    }
+    if (cancellation.skippedPastBooking) warning = "The past appointment was removed from today's schedule locally."
+  }
+
+  // An already cancelled booking only needs a local status update. Stripe is unchanged.
+  const status = alreadyCancelled && remoteBooking.rescheduledToUid ? 'rescheduled' : 'cancelled'
+  const saved = await savePendingBookingCancellation(payload, latest.booking, status)
+  if (!saved) return bookingChanged
+  return { success: true, ...(warning ? { warning } : {}) }
+}
+
 async function rollbackReplacement(payload: Payload, replacement: CalcomBookingRecord) {
   const rollback = await cancelCalcomBooking({
     bookingUid: replacement.uid,
@@ -359,25 +428,11 @@ export async function recoverPendingPaymentBooking(input: RecoveryInput): Promis
   }
 
   if (input.action === 'cancel') {
-    const latest = await loadPendingBooking(input.payload, input.bookingId)
-    if (latest.issue) return latest.issue
-    const cancellation = await cancelBookingInCalcom(latest.booking, 'Pending payment cancelled by staff', now)
-    if (!cancellation.success) {
-      return {
-        success: false,
-        error: cancellation.error,
-        fallbackHref: getCalcomBookingActionLinks({ calcomBookingId: originalCalcomUid }).cancelHref,
-      }
-    }
-
-    await markLocalBookingCancelled(input.payload, input.bookingId)
-    return {
-      success: true,
-      ...(cancellation.skippedPastBooking
-        ? { warning: "The past appointment was removed from today's schedule locally." }
-        : {}),
-    }
+    return cancelPendingBooking(input.payload, input.bookingId, originalCalcomUid, now)
   }
+
+  const paymentIssue = await verifyPendingStripePayment(originalBooking)
+  if (paymentIssue) return paymentIssue
 
   const clientId = getRelationshipId(originalBooking.relatedClient)
   if (!clientId) {
@@ -448,15 +503,16 @@ export async function recoverPendingPaymentBooking(input: RecoveryInput): Promis
   }
 
   const latest = await loadPendingBooking(input.payload, input.bookingId)
-  if (latest.issue) {
+  const latestIssue = latest.issue || (await verifyPendingStripePayment(latest.booking))
+  if (latestIssue) {
     const rollback = await rollbackReplacement(input.payload, replacement)
     return {
-      ...latest.issue,
+      ...latestIssue,
       error: rollback.success
-        ? latest.issue.error
-        : `${latest.issue.error} The replacement booking also needs manual cancellation in Cal.com.`,
+        ? latestIssue.error
+        : `${latestIssue.error} The replacement booking also needs manual cancellation in Cal.com.`,
       fallbackHref: rollback.success
-        ? latest.issue.fallbackHref
+        ? latestIssue.fallbackHref
         : getCalcomBookingActionLinks({ calcomBookingId: replacement.uid }).cancelHref,
     }
   }

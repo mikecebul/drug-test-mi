@@ -164,11 +164,17 @@ test.describe("Wizard Today's Schedule", () => {
 
   test('warns before each destructive pending-payment recovery action', async ({ page }) => {
     const attendeeName = `${fixtures.runId} Pending Payment`
+    let bookingCancelled = false
     await page.route('**/api/guided-workflow?*', async (route) => {
       const request = route.request()
       const url = new URL(request.url())
       if (request.method() !== 'GET' || url.searchParams.get('resource') !== 'today-bookings') {
         await route.continue()
+        return
+      }
+
+      if (bookingCancelled) {
+        await route.fulfill({ json: [] })
         return
       }
 
@@ -231,8 +237,33 @@ test.describe("Wizard Today's Schedule", () => {
     await openPendingOptions()
     await page.getByRole('menuitem', { name: 'Cancel' }).click()
     const cancelDialog = page.getByRole('alertdialog', { name: 'Cancel pending-payment appointment?' })
-    await expect(cancelDialog).toContainText("removes it from today's schedule")
-    await cancelDialog.getByRole('button', { name: 'Go back' }).click()
+    await expect(cancelDialog).toContainText("from today's schedule")
+
+    const fallbackHref = 'https://cal.com/cancel/cal-pending-payment'
+    await page.route('**/api/guided-workflow', (route) =>
+      route.fulfill({ json: { success: false, error: 'Cal.com could not cancel the appointment.', fallbackHref } }),
+    )
+    const confirmCancel = cancelDialog.getByRole('button', { name: 'Cancel appointment' })
+    const cancellationRequest = page.waitForRequest(
+      (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/guided-workflow',
+    )
+    await confirmCancel.click()
+    expect((await cancellationRequest).postDataJSON()).toEqual({
+      operation: 'recover-pending-payment',
+      input: { action: 'cancel', bookingId: 'pending-payment-booking' },
+    })
+    const failureAlert = cancelDialog.getByRole('alert')
+    await expect(failureAlert).toHaveText(/Cal\.com could not cancel the appointment/)
+    await expect(failureAlert.getByRole('link', { name: 'Open Cal.com' })).toHaveAttribute('href', fallbackHref)
+    await expect(confirmCancel).toBeEnabled()
+
+    await page.route('**/api/guided-workflow', (route) => {
+      bookingCancelled = true
+      return route.fulfill({ json: { success: true } })
+    })
+    await confirmCancel.click()
+    await expect(cancelDialog).toBeHidden()
+    await expect(pendingCard).toBeHidden()
 
     await page.unrouteAll({ behavior: 'wait' })
   })
