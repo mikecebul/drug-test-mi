@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Ban, CalendarClock, CheckCircle2, Ellipsis, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,8 +48,7 @@ const actionCopy: Record<
   },
   cancel: {
     title: 'Cancel pending-payment appointment?',
-    description: (attendeeName) =>
-      `This cancels ${attendeeName}'s pending-payment appointment in Cal.com and removes it from today's schedule. No replacement appointment will be created.`,
+    description: (attendeeName) => `This removes ${attendeeName}'s pending-payment appointment from today's schedule.`,
     confirmLabel: 'Cancel appointment',
   },
   reschedule: {
@@ -69,6 +69,7 @@ export function PendingPaymentRecoveryActions({
 }: PendingPaymentRecoveryActionsProps) {
   const [selectedAction, setSelectedAction] = useState<PendingPaymentRecoveryAction | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [failure, setFailure] = useState<GuidedPendingPaymentRecoveryResult | null>(null)
   const copy = selectedAction ? actionCopy[selectedAction] : null
 
   const refresh = async (result: GuidedPendingPaymentRecoveryResult) => {
@@ -80,11 +81,12 @@ export function PendingPaymentRecoveryActions({
   }
 
   const handleConfirm = async () => {
-    if (!selectedAction || isSubmitting) return
+    if (!selectedAction || isSubmitting || failure?.refreshRequired) return
 
     const rescheduleWindow = selectedAction === 'reschedule' ? window.open('about:blank', '_blank') : null
     if (rescheduleWindow) rescheduleWindow.opener = null
     setIsSubmitting(true)
+    setFailure(null)
 
     try {
       const result = await guidedWorkflowApi.recoverPendingPayment({
@@ -94,21 +96,7 @@ export function PendingPaymentRecoveryActions({
 
       if (!result.success) {
         rescheduleWindow?.close()
-        toast.error(
-          result.error || 'The pending-payment appointment could not be changed.',
-          result.fallbackHref
-            ? {
-                action: {
-                  label: 'Open Cal.com',
-                  onClick: () => window.open(result.fallbackHref || '', '_blank', 'noopener,noreferrer'),
-                },
-              }
-            : undefined,
-        )
-        if (result.refreshRequired) {
-          setSelectedAction(null)
-          await refresh(result)
-        }
+        setFailure(result)
         return
       }
 
@@ -134,7 +122,7 @@ export function PendingPaymentRecoveryActions({
       await refresh(result)
     } catch (error) {
       rescheduleWindow?.close()
-      toast.error(error instanceof Error ? error.message : 'The pending-payment appointment could not be changed.')
+      setFailure({ success: false, error: error instanceof Error ? error.message : undefined })
     } finally {
       setIsSubmitting(false)
     }
@@ -186,7 +174,10 @@ export function PendingPaymentRecoveryActions({
       <AlertDialog
         open={Boolean(selectedAction)}
         onOpenChange={(open) => {
-          if (!open && !isSubmitting) setSelectedAction(null)
+          if (open || isSubmitting) return
+          setSelectedAction(null)
+          setFailure(null)
+          if (failure?.refreshRequired) void refresh(failure)
         }}
       >
         <AlertDialogContent>
@@ -197,11 +188,28 @@ export function PendingPaymentRecoveryActions({
             <AlertDialogTitle>{copy?.title}</AlertDialogTitle>
             <AlertDialogDescription>{copy?.description(attendeeName)}</AlertDialogDescription>
           </AlertDialogHeader>
+          {failure && (
+            <Alert variant="destructive">
+              <TriangleAlert />
+              <AlertDescription>
+                <p>{failure.error || 'The pending-payment appointment could not be changed.'}</p>
+                {failure.fallbackHref && (
+                  <a href={failure.fallbackHref} target="_blank" rel="noopener noreferrer" className="underline">
+                    Open Cal.com
+                  </a>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSubmitting}>Go back</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={isSubmitting} onClick={() => void handleConfirm()}>
-              {isSubmitting ? 'Working...' : copy?.confirmLabel}
-            </AlertDialogAction>
+            <AlertDialogCancel disabled={isSubmitting}>
+              {failure?.refreshRequired ? 'Refresh schedule' : 'Go back'}
+            </AlertDialogCancel>
+            {!failure?.refreshRequired && (
+              <AlertDialogAction variant="destructive" disabled={isSubmitting} onClick={() => void handleConfirm()}>
+                {isSubmitting ? 'Working...' : copy?.confirmLabel}
+              </AlertDialogAction>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

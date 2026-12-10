@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const mockCancelCalcomBooking = vi.hoisted(() => vi.fn())
 const mockCreateCalcomBooking = vi.hoisted(() => vi.fn())
+const mockGetCalcomBooking = vi.hoisted(() => vi.fn())
 const mockGetValidatedEventType = vi.hoisted(() => vi.fn())
 const mockRetrievePaymentIntent = vi.hoisted(() => vi.fn())
 
 vi.mock('@/utilities/calcom-api', () => ({
   cancelCalcomBooking: mockCancelCalcomBooking,
   createCalcomBooking: mockCreateCalcomBooking,
+  getCalcomBooking: mockGetCalcomBooking,
 }))
 
 vi.mock('@/lib/random-testing/calcom', () => ({
@@ -27,6 +29,7 @@ const now = new Date('2026-07-10T14:00:00.000Z')
 function createPendingBooking(overrides: Record<string, unknown> = {}) {
   return {
     id: 'booking-original',
+    updatedAt: '2026-07-10T13:00:00.000Z',
     title: 'Paid Drug Test',
     type: '15min',
     startTime: '2026-07-10T16:00:00.000Z',
@@ -95,8 +98,10 @@ function createPayload(booking = createPendingBooking()) {
   return {
     payload: {
       create: vi.fn().mockResolvedValue(localReplacement),
+      db: { updateOne: vi.fn().mockResolvedValue(booking) },
       find: vi.fn().mockResolvedValue({ docs: [] }),
       findByID: vi.fn(async ({ collection }: { collection: string }) => (collection === 'clients' ? client : booking)),
+      logger: { warn: vi.fn() },
       update: vi.fn(async ({ id, data }: { data: Record<string, unknown>; id: string }) => ({
         ...(id === localReplacement.id ? localReplacement : booking),
         ...data,
@@ -113,6 +118,7 @@ describe('pending Cal.com payment recovery', () => {
     mockGetValidatedEventType.mockResolvedValue({ id: 3684719, lengthInMinutes: 10 })
     mockCreateCalcomBooking.mockResolvedValue(calcomReplacement)
     mockCancelCalcomBooking.mockResolvedValue({ success: true })
+    mockGetCalcomBooking.mockResolvedValue({ uid: 'cal-original', status: 'pending' })
   })
 
   test('accepts a hold by creating an unpaid booking before cancelling the original', async () => {
@@ -162,6 +168,73 @@ describe('pending Cal.com payment recovery', () => {
     )
   })
 
+  test('reconciles a hold Cal.com replaced at the same time without cancelling either upstream booking', async () => {
+    mockGetCalcomBooking.mockResolvedValue({
+      uid: 'cal-original',
+      status: 'cancelled',
+      rescheduledToUid: 'cal-prepaid',
+    })
+    const { payload } = createPayload(createPendingBooking({ calcomPaymentId: 'pi_unpaid' }))
+
+    const result = await recoverPendingPaymentBooking({
+      action: 'cancel',
+      bookingId: 'booking-original',
+      now,
+      payload: payload as never,
+    })
+
+    expect(result).toEqual({ success: true })
+    expect(mockGetCalcomBooking).toHaveBeenCalledExactlyOnceWith('cal-original')
+    expect(mockRetrievePaymentIntent).not.toHaveBeenCalled()
+    expect(mockCancelCalcomBooking).not.toHaveBeenCalled()
+    expect(mockCreateCalcomBooking).not.toHaveBeenCalled()
+    expect(payload.db.updateOne).toHaveBeenCalledExactlyOnceWith({
+      collection: 'bookings',
+      data: { status: 'rescheduled', updatedAt: expect.any(String) },
+      where: {
+        and: [
+          { id: { equals: 'booking-original' } },
+          { calcomBookingId: { equals: 'cal-original' } },
+          { updatedAt: { equals: '2026-07-10T13:00:00.000Z' } },
+        ],
+      },
+    })
+  })
+
+  test('asks staff to refresh if the booking changed before cancellation could be saved', async () => {
+    mockGetCalcomBooking.mockResolvedValue({ uid: 'cal-original', status: 'cancelled' })
+    const { payload } = createPayload()
+    payload.db.updateOne.mockResolvedValue(null)
+
+    const result = await recoverPendingPaymentBooking({
+      action: 'cancel',
+      bookingId: 'booking-original',
+      now,
+      payload: payload as never,
+    })
+
+    expect(result).toMatchObject({ success: false, refreshRequired: true })
+    expect(mockCancelCalcomBooking).not.toHaveBeenCalled()
+    expect(payload.update).not.toHaveBeenCalled()
+  })
+
+  test('does not cancel an active hold when Stripe reports that payment succeeded', async () => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_example')
+    mockRetrievePaymentIntent.mockResolvedValue({ amount_received: 3500, status: 'succeeded' })
+    const { payload } = createPayload(createPendingBooking({ calcomPaymentId: 'pi_completed' }))
+
+    const result = await recoverPendingPaymentBooking({
+      action: 'cancel',
+      bookingId: 'booking-original',
+      now,
+      payload: payload as never,
+    })
+
+    expect(result).toMatchObject({ success: false, refreshRequired: true })
+    expect(mockCancelCalcomBooking).not.toHaveBeenCalled()
+    expect(payload.db.updateOne).not.toHaveBeenCalled()
+  })
+
   test('cancels a pending hold without creating a replacement', async () => {
     const { payload } = createPayload()
 
@@ -178,8 +251,8 @@ describe('pending Cal.com payment recovery', () => {
       bookingUid: 'cal-original',
       cancellationReason: 'Pending payment cancelled by staff',
     })
-    expect(payload.update).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'booking-original', data: { status: 'cancelled' } }),
+    expect(payload.db.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'cancelled' }) }),
     )
   })
 
