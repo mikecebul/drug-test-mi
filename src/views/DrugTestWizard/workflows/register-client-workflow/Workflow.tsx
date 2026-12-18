@@ -107,6 +107,16 @@ export function RegisterClientWorkflow({ onBack }: RegisterClientWorkflowProps) 
           if (defaults.gender) form.setFieldValue('personalInfo.gender', defaults.gender)
         }
         if (
+          defaults.employerId &&
+          !form.getFieldValue('screeningType.requestedBy') &&
+          !form.getFieldValue('recipients.selectedEmployer') &&
+          !form.getFieldMeta('screeningType.requestedBy')?.isDirty &&
+          !form.getFieldMeta('recipients.selectedEmployer')?.isDirty
+        ) {
+          form.setFieldValue('screeningType.requestedBy', 'employer')
+          form.setFieldValue('recipients.selectedEmployer', defaults.employerId)
+        }
+        if (
           defaults.phone &&
           !form.getFieldValue('personalInfo.phone') &&
           !form.getFieldMeta('personalInfo.phone')?.isDirty

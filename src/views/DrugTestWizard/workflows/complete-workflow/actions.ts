@@ -6,6 +6,8 @@ import Stripe from 'stripe'
 import type { Booking as PayloadBooking, Client, Court, Employer, Payment } from '@/payload-types'
 import { APP_TIMEZONE, getAppTimezoneDayWindow } from '@/lib/date-utils'
 import { getBookingGenderFromInputs } from '@/lib/client-gender'
+import { findLCEMSEmployer, isLCEMSBooking } from '@/lib/calcom-booking-employer'
+import { isLCEMSEmployerReferral } from '@/utilities/calcom-config'
 import { getCalcomBookingPhone } from '@/lib/calcom-booking-phone'
 import { revalidateBookingViews } from '@/utilities/revalidateBookingViews'
 import { getRecipients } from '@/collections/DrugTests/email/recipients'
@@ -565,15 +567,21 @@ export async function getTodaysCollectionBookings(req?: AdminPayloadRequest) {
     }
   }
 
+  const lcemsEmployer = result.docs.some((booking) => !booking.relatedClient && isLCEMSBooking(booking))
+    ? await findLCEMSEmployer(payload)
+    : null
+
   return Promise.all(
     result.docs.map(async (booking) => {
       const client = typeof booking.relatedClient === 'object' ? (booking.relatedClient as PopulatedClient) : null
-      const referral = await resolveReferral(payload, client)
+      const lcems = isLCEMSBooking(booking)
+      const referral = booking.relatedClient ? await resolveReferral(payload, client) : lcems ? lcemsEmployer : null
       const scheduledTestType = mapTestTypeValue(booking.scheduledTestType)
       const calcomTestType = getCalcomBookingTestType(booking)
-      const bookingTestType = scheduledTestType ?? calcomTestType
-
       const referralTestType = getPreferredTestType(referral)
+      const useEmployerDefault =
+        lcems && (!client || client.referral?.relationTo === 'employers') && isLCEMSEmployerReferral(referral?.name)
+      const bookingTestType = scheduledTestType ?? calcomTestType ?? (useEmployerDefault ? referralTestType : null)
       const testType = bookingTestType ?? referralTestType
       const referralType = client?.referralType as 'court' | 'employer' | 'self' | undefined
       const firstDrugTestDates = await firstDrugTestDatesPromise
@@ -1049,6 +1057,7 @@ export async function getBookingRegistrationDefaults(bookingId: string) {
     email: booking.attendeeEmail || '',
     gender: getCalcomBookingGender(booking),
     phone: getCalcomBookingPhone(booking),
+    employerId: !booking.relatedClient && isLCEMSBooking(booking) ? (await findLCEMSEmployer(payload))?.id : undefined,
   }
 }
 
