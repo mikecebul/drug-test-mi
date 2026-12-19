@@ -30,7 +30,7 @@ export function PaymentStatusCell(props: DefaultCellComponentProps) {
   )
     return status
   return (
-    <div className="inline-flex items-center whitespace-nowrap">
+    <div className="payment-status-cell whitespace-nowrap">
       {status}
       <RecordCorrection collection={collection} id={String(rowData.id)} />
     </div>
