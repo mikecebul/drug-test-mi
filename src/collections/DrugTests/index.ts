@@ -276,7 +276,7 @@ export const DrugTests: CollectionConfig = {
               name: 'payment',
               type: 'group',
               admin: {
-                description: 'Payment snapshot for this test.',
+                description: 'To correct a cash or check payment, open the original record in Payments as a super admin.',
               },
               fields: [
                 {
@@ -292,6 +292,7 @@ export const DrugTests: CollectionConfig = {
                 {
                   name: 'status',
                   type: 'select',
+                  admin: { readOnly: true },
                   required: true,
                   defaultValue: 'unpaid',
                   options: [
@@ -315,6 +316,7 @@ export const DrugTests: CollectionConfig = {
                     { label: 'Unknown', value: 'unknown' },
                   ],
                   admin: {
+                    readOnly: true,
                     description: 'Most recent known payment method for this test balance.',
                   },
                 },
@@ -337,6 +339,7 @@ export const DrugTests: CollectionConfig = {
                       min: 0,
                       defaultValue: 0,
                       admin: {
+                        readOnly: true,
                         step: 1,
                         width: '33%',
                       },

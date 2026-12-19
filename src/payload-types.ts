@@ -1870,7 +1870,7 @@ export interface DrugTest {
    */
   sourceBooking?: (string | null) | Booking;
   /**
-   * Payment snapshot for this test.
+   * To correct a cash or check payment, open the original record in Payments as a super admin.
    */
   payment: {
     /**
@@ -2285,7 +2285,7 @@ export interface ReferralInvoice {
   createdAt: string;
 }
 /**
- * Ledger of collected, linked, and credited client and referral payments.
+ * Open a posted cash or check payment to correct it as a super admin. Voided payments stay in history.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payments".
