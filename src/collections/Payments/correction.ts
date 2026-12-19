@@ -18,3 +18,17 @@ export function canCorrect(payment: Payment) {
 }
 
 export type Correction = { id: string; updatedAt: string; amount: number; reason: string }
+
+export type PaymentSummary = Pick<
+  Payment,
+  | 'id'
+  | 'updatedAt'
+  | 'createdAt'
+  | 'collectedAt'
+  | 'amount'
+  | 'method'
+  | 'appliedAmount'
+  | 'reservedForBookingAmount'
+  | 'creditAmount'
+> & { shared?: boolean }
+export type PaymentTarget = { collection: 'drug-tests' | 'payments'; id: string; clientId?: string }

@@ -24,7 +24,14 @@ export const Payments: CollectionConfig = {
     {
       name: 'correctPayment',
       type: 'ui',
-      admin: { components: { Field: '@/collections/Payments/CorrectPayment.client' } },
+      label: 'Correction',
+      admin: {
+        disableListColumn: false,
+        components: {
+          Field: '@/collections/Payments/CorrectPayment.client',
+          Cell: '@/collections/Payments/RecordCorrection.client#PaymentCorrectionCell',
+        },
+      },
     },
     {
       name: 'title',

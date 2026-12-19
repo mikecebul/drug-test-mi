@@ -1870,7 +1870,7 @@ export interface DrugTest {
    */
   sourceBooking?: (string | null) | Booking;
   /**
-   * To correct a cash or check payment, open the original record in Payments as a super admin.
+   * Payment snapshot for this test.
    */
   payment: {
     /**

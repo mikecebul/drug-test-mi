@@ -273,10 +273,22 @@ export const DrugTests: CollectionConfig = {
               },
             },
             {
+              name: 'correctPayment',
+              type: 'ui',
+              label: 'Payment',
+              admin: {
+                disableListColumn: false,
+                components: {
+                  Field: '@/collections/Payments/RecordCorrection.client#TestCorrection',
+                  Cell: '@/collections/Payments/RecordCorrection.client#TestCorrectionCell',
+                },
+              },
+            },
+            {
               name: 'payment',
               type: 'group',
               admin: {
-                description: 'To correct a cash or check payment, open the original record in Payments as a super admin.',
+                description: 'Payment snapshot for this test.',
               },
               fields: [
                 {

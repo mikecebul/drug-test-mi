@@ -11,13 +11,13 @@ import { ShadcnWrapper } from '@/components/ShadcnWrapper'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel, FieldError } from '@/components/ui/field'
-import { canCorrect } from './correction'
+import { canCorrect, type PaymentSummary } from './correction'
 import { correctPaymentAction } from './correctPaymentAction'
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: APP_TIMEZONE })
 
-function CorrectionPreview({ payment, value }: { payment: Payment; value: number }) {
+function CorrectionPreview({ payment, value }: { payment: PaymentSummary; value: number }) {
   const applied = (payment.appliedAmount ?? 0) + (payment.reservedForBookingAmount ?? 0)
   const rows: [string, number, number][] = [['Payment', payment.amount, value]]
   // Reductions retain the original allocations first. Increases depend on live balances.
@@ -67,19 +67,23 @@ function CorrectionPreview({ payment, value }: { payment: Payment; value: number
 }
 
 export default function CorrectPayment() {
-  const router = useRouter()
   const { user } = useAuth<Admin>()
   const { data, initialData } = useDocumentInfo()
   const payment = (data ?? initialData) as Payment | undefined
-  const [open, setOpen] = useState(false)
+  if (user?.role !== 'superAdmin' || !payment?.id || !canCorrect(payment)) return null
+  return <CorrectionForm payment={payment} />
+}
+
+export function CorrectionForm({ payment, onClose }: { payment: PaymentSummary; onClose?: () => void }) {
+  const router = useRouter()
+  const [open, setOpen] = useState(!!onClose)
   const [choice, setChoice] = useState<'Nothing' | 'Other amount' | null>(null)
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [pending, start] = useTransition()
-  if (user?.role !== 'superAdmin' || !payment?.id || !canCorrect(payment)) return null
-
   function close() {
+    if (onClose) return onClose()
     setOpen(false)
     setChoice(null)
     setAmount('')
@@ -99,7 +103,7 @@ export default function CorrectPayment() {
             : ''
   const ready = choice === 'Nothing' || (choice === 'Other amount' && !!amount && !amountError)
   const valid = ready && reason.trim().length > 0
-  function save(original: Payment) {
+  function save(original: PaymentSummary) {
     if (
       !valid ||
       pending ||
@@ -117,7 +121,7 @@ export default function CorrectPayment() {
           amount: value,
           reason,
         })
-        if (result.id === original.id) window.location.reload()
+        if (result.id && (onClose || result.id === original.id)) window.location.reload()
         else if (result.id) router.replace('/admin/collections/payments/' + result.id)
         else setError(result.error || 'Refresh and check the payment.')
       } catch {
@@ -126,7 +130,7 @@ export default function CorrectPayment() {
     })
   }
   return (
-    <ShadcnWrapper className="mb-6">
+    <ShadcnWrapper className={onClose ? undefined : 'mb-6'}>
       {!open ? (
         <Button type="button" onClick={() => setOpen(true)}>
           Correct payment
@@ -163,6 +167,11 @@ export default function CorrectPayment() {
               <strong className="tabular-nums">{currency.format(payment.amount)}</strong>
             </div>
           </div>
+          {payment.shared && (
+            <p className="bg-muted rounded-md p-3 text-sm">
+              This payment covers multiple charges. Correct the total received across all charges.
+            </p>
+          )}
           <div role="group" aria-labelledby="payment-question" className="grid gap-2">
             <strong id="payment-question" className="text-base">
               What did you receive?
