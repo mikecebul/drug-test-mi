@@ -277,3 +277,12 @@
     }
   }
 }
+
+/* Keep the occasional receipt action compact in client history tables. */
+.table :is(th[id='heading-correctPayment'], td.cell-correctPayment) {
+  min-width: 0;
+  width: 1%;
+  white-space: nowrap;
+  vertical-align: middle;
+  text-align: center;
+}

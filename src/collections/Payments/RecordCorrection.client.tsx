@@ -1,6 +1,7 @@
 'use client'
 
 import { useAuth, useDocumentInfo, useFormModified } from '@payloadcms/ui'
+import { ReceiptText } from 'lucide-react'
 import type { DefaultCellComponentProps } from 'payload'
 import { useState, useTransition } from 'react'
 import type { Admin } from '@/payload-types'
@@ -62,8 +63,11 @@ function RecordCorrection({ collection, id }: PaymentTarget) {
     <ShadcnWrapper>
       <Button
         type="button"
-        size="sm"
-        variant="outline"
+        size={clientId ? 'clear' : 'sm'}
+        variant={clientId ? 'ghost' : 'outline'}
+        className={clientId ? 'size-8' : undefined}
+        aria-label="Correct payment"
+        title={clientId ? 'Correct payment' : undefined}
         disabled={pending}
         onClick={(e) => {
           e.preventDefault()
@@ -71,7 +75,7 @@ function RecordCorrection({ collection, id }: PaymentTarget) {
           show()
         }}
       >
-        Correct payment
+        {clientId ? <ReceiptText className="size-4" strokeWidth={1.5} aria-hidden /> : 'Correct payment'}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto p-0" showCloseButton={!selected}>
