@@ -277,3 +277,69 @@
     }
   }
 }
+
+/* Client history uses Payload's condensed relationship tables. Keep both edit
+   actions aligned when dates or test names wrap onto a second line. */
+.join:is(#field-drugTests, #field-drugTestsWithBalance, #field-payments) .relationship-table {
+  .relationship-table__header {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: calc(var(--base) / 2);
+    margin-bottom: calc(var(--base) / 2);
+  }
+
+  .relationship-table__header :is(.field-label, .btn) {
+    margin-block: 0;
+    padding-block: 0;
+  }
+
+  .table :is(th, td) {
+    min-width: 0;
+    padding: calc(var(--base) * 0.4) calc(var(--base) / 2);
+    vertical-align: middle;
+  }
+
+  .table th {
+    color: var(--theme-elevation-600);
+    white-space: nowrap;
+  }
+
+  .drawer-link,
+  .payment-status-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--base) * 0.25);
+  }
+
+  .payment-status-cell {
+    max-width: calc(var(--base) * 8);
+  }
+
+  .drawer-link__doc-drawer-toggler {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: calc(var(--base) * 1.6);
+    height: calc(var(--base) * 1.6);
+  }
+
+  .table :is(.cell-collectionDate, .cell-collectedAt) {
+    min-width: calc(var(--base) * 10);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell-testType {
+    white-space: nowrap;
+  }
+
+  .cell-payment__balanceDue,
+  .cell-amount {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :is([id='heading-payment__balanceDue'], [id='heading-amount']) .sort-column {
+    justify-content: flex-end;
+  }
+}

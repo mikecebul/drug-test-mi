@@ -603,6 +603,14 @@ export const Clients: CollectionConfig = {
               collection: 'drug-tests',
               on: 'relatedClient',
               admin: {
+                defaultColumns: [
+                  'collectionDate',
+                  'payment.status',
+                  'testType',
+                  'payment.balanceDue',
+                  'screeningStatus',
+                  'isComplete',
+                ],
                 description: 'Drug tests automatically linked to this client',
               },
             },
@@ -617,7 +625,7 @@ export const Clients: CollectionConfig = {
                 },
               },
               admin: {
-                defaultColumns: ['collectionDate', 'testType', 'payment.status', 'payment.balanceDue'],
+                defaultColumns: ['collectionDate', 'payment.status', 'testType', 'payment.balanceDue'],
                 description: 'Drug tests where this client still has a balance due.',
               },
             },
@@ -644,7 +652,7 @@ export const Clients: CollectionConfig = {
               collection: 'payments',
               on: 'relatedClient',
               admin: {
-                defaultColumns: ['collectedAt', 'amount', 'method', 'status', 'relatedDrugTest'],
+                defaultColumns: ['collectedAt', 'status', 'amount', 'method', 'relatedDrugTest'],
                 description: 'Payments received, including the related drug test when available.',
               },
             },

@@ -273,6 +273,17 @@ export const DrugTests: CollectionConfig = {
               },
             },
             {
+              name: 'correctPayment',
+              type: 'ui',
+              label: 'Payment',
+              admin: {
+                disableListColumn: true,
+                components: {
+                  Field: '@/collections/Payments/RecordCorrection.client#TestCorrection',
+                },
+              },
+            },
+            {
               name: 'payment',
               type: 'group',
               admin: {
@@ -292,6 +303,10 @@ export const DrugTests: CollectionConfig = {
                 {
                   name: 'status',
                   type: 'select',
+                  admin: {
+                    readOnly: true,
+                    components: { Cell: '@/collections/Payments/RecordCorrection.client#PaymentStatusCell' },
+                  },
                   required: true,
                   defaultValue: 'unpaid',
                   options: [
@@ -315,6 +330,7 @@ export const DrugTests: CollectionConfig = {
                     { label: 'Unknown', value: 'unknown' },
                   ],
                   admin: {
+                    readOnly: true,
                     description: 'Most recent known payment method for this test balance.',
                   },
                 },
@@ -337,6 +353,7 @@ export const DrugTests: CollectionConfig = {
                       min: 0,
                       defaultValue: 0,
                       admin: {
+                        readOnly: true,
                         step: 1,
                         width: '33%',
                       },

@@ -30,8 +30,11 @@ import { RetryJobField as RetryJobField_50d50deb90049e8bd46f22bbca3a560d } from 
 import { ReferralPresetRecipientsAlert as ReferralPresetRecipientsAlert_d3e4a3a175eb5b39b567b86d7cc0ce9b } from '@/collections/Clients/components/ReferralPresetRecipientsAlert.client'
 import { default as default_10614e5826ed2552da1904fc41085884 } from '@/collections/Clients/RowLabel'
 import { default as default_8ada3e871304a01023e059aa2a63dc18 } from '@/collections/Clients/components/QuickBookButton'
+import { TestCorrection as TestCorrection_899d94cb4299f3b6915e6479801177a2 } from '@/collections/Payments/RecordCorrection.client'
+import { PaymentStatusCell as PaymentStatusCell_899d94cb4299f3b6915e6479801177a2 } from '@/collections/Payments/RecordCorrection.client'
 import { default as default_3096841c11f481e2d8b1d51a89238cfb } from '@/collections/DrugTests/helpers/RowLabel'
 import { default as default_0274dce0b5ef9f9e3856b550818f8a6a } from '@/collections/DrugTests/views/DrugTestSummaryView'
+import { default as default_9cd9122aa29fecc681da203af935690f } from '@/collections/Payments/CorrectPayment.client'
 import { FormatField as FormatField_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
 import { LimitField as LimitField_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
 import { Page as Page_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
@@ -102,8 +105,11 @@ export const importMap = {
   "@/collections/Clients/components/ReferralPresetRecipientsAlert.client#ReferralPresetRecipientsAlert": ReferralPresetRecipientsAlert_d3e4a3a175eb5b39b567b86d7cc0ce9b,
   "@/collections/Clients/RowLabel#default": default_10614e5826ed2552da1904fc41085884,
   "@/collections/Clients/components/QuickBookButton#default": default_8ada3e871304a01023e059aa2a63dc18,
+  "@/collections/Payments/RecordCorrection.client#TestCorrection": TestCorrection_899d94cb4299f3b6915e6479801177a2,
+  "@/collections/Payments/RecordCorrection.client#PaymentStatusCell": PaymentStatusCell_899d94cb4299f3b6915e6479801177a2,
   "@/collections/DrugTests/helpers/RowLabel#default": default_3096841c11f481e2d8b1d51a89238cfb,
   "@/collections/DrugTests/views/DrugTestSummaryView#default": default_0274dce0b5ef9f9e3856b550818f8a6a,
+  "@/collections/Payments/CorrectPayment.client#default": default_9cd9122aa29fecc681da203af935690f,
   "@payloadcms/plugin-import-export/rsc#FormatField": FormatField_cdf7e044479f899a31f804427d568b36,
   "@payloadcms/plugin-import-export/rsc#LimitField": LimitField_cdf7e044479f899a31f804427d568b36,
   "@payloadcms/plugin-import-export/rsc#Page": Page_cdf7e044479f899a31f804427d568b36,

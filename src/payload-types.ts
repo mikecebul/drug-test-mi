@@ -2285,7 +2285,7 @@ export interface ReferralInvoice {
   createdAt: string;
 }
 /**
- * Ledger of collected, linked, and credited client and referral payments.
+ * Open a posted cash or check payment to correct it as a super admin. Voided payments stay in history.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payments".

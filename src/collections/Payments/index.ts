@@ -1,7 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
 import { admins } from '@/access/admins'
-import { superAdmin } from '@/access/superAdmin'
 
 export const Payments: CollectionConfig = {
   slug: 'payments',
@@ -13,15 +12,26 @@ export const Payments: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['title', 'relatedClient', 'amount', 'method', 'status', 'collectedAt'],
     group: 'Admin',
-    description: 'Ledger of collected, linked, and credited client and referral payments.',
+    description: 'Open a posted cash or check payment to correct it as a super admin. Voided payments stay in history.',
   },
   access: {
-    create: admins,
+    create: () => false,
     read: admins,
-    update: superAdmin,
-    delete: superAdmin,
+    update: () => false,
+    delete: () => false,
   },
   fields: [
+    {
+      name: 'correctPayment',
+      type: 'ui',
+      label: 'Correction',
+      admin: {
+        disableListColumn: true,
+        components: {
+          Field: '@/collections/Payments/CorrectPayment.client',
+        },
+      },
+    },
     {
       name: 'title',
       type: 'text',
@@ -147,6 +157,7 @@ export const Payments: CollectionConfig = {
         { label: 'Refunded', value: 'refunded' },
       ],
       admin: {
+        components: { Cell: '@/collections/Payments/RecordCorrection.client#PaymentStatusCell' },
         description: 'Only posted payments count toward balances. Voided and refunded records stay for audit history.',
       },
     },
