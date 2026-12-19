@@ -1,7 +1,6 @@
 'use client'
 
-import { useAuth, useDocumentInfo, useFormModified } from '@payloadcms/ui'
-import { ReceiptText } from 'lucide-react'
+import { DefaultCell, EditIcon, useAuth, useDocumentInfo, useFormModified } from '@payloadcms/ui'
 import type { DefaultCellComponentProps } from 'payload'
 import { useState, useTransition } from 'react'
 import type { Admin } from '@/payload-types'
@@ -18,13 +17,24 @@ export function TestCorrection() {
   return id ? <RecordCorrection collection="drug-tests" id={String(id)} /> : null
 }
 
-export function TestCorrectionCell({ rowData }: DefaultCellComponentProps) {
-  return <RecordCorrection collection="drug-tests" id={String(rowData.id)} />
-}
-
-export function PaymentCorrectionCell({ rowData }: DefaultCellComponentProps) {
-  if (rowData.status !== 'posted' || !['cash', 'check'].includes(rowData.method)) return null
-  return <RecordCorrection collection="payments" id={String(rowData.id)} />
+export function PaymentStatusCell(props: DefaultCellComponentProps) {
+  const { collectionSlug } = useDocumentInfo()
+  const { user } = useAuth<Admin>()
+  const { collectionSlug: collection, rowData } = props
+  const status = <DefaultCell {...props} />
+  if (
+    collectionSlug !== 'clients' ||
+    user?.role !== 'superAdmin' ||
+    (collection !== 'drug-tests' && collection !== 'payments') ||
+    (collection === 'payments' && (rowData.status !== 'posted' || !['cash', 'check'].includes(rowData.method)))
+  )
+    return status
+  return (
+    <div className="inline-flex items-center whitespace-nowrap">
+      {status}
+      <RecordCorrection collection={collection} id={String(rowData.id)} />
+    </div>
+  )
 }
 
 function RecordCorrection({ collection, id }: PaymentTarget) {
@@ -75,7 +85,7 @@ function RecordCorrection({ collection, id }: PaymentTarget) {
           show()
         }}
       >
-        {clientId ? <ReceiptText className="size-4" strokeWidth={1.5} aria-hidden /> : 'Correct payment'}
+        {clientId ? <EditIcon className="size-5" /> : 'Correct payment'}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto p-0" showCloseButton={!selected}>

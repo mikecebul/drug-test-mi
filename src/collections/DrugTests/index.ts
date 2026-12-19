@@ -277,10 +277,9 @@ export const DrugTests: CollectionConfig = {
               type: 'ui',
               label: 'Payment',
               admin: {
-                disableListColumn: false,
+                disableListColumn: true,
                 components: {
                   Field: '@/collections/Payments/RecordCorrection.client#TestCorrection',
-                  Cell: '@/collections/Payments/RecordCorrection.client#TestCorrectionCell',
                 },
               },
             },
@@ -304,7 +303,10 @@ export const DrugTests: CollectionConfig = {
                 {
                   name: 'status',
                   type: 'select',
-                  admin: { readOnly: true },
+                  admin: {
+                    readOnly: true,
+                    components: { Cell: '@/collections/Payments/RecordCorrection.client#PaymentStatusCell' },
+                  },
                   required: true,
                   defaultValue: 'unpaid',
                   options: [

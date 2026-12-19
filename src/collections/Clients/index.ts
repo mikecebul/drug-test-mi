@@ -605,9 +605,8 @@ export const Clients: CollectionConfig = {
               admin: {
                 defaultColumns: [
                   'collectionDate',
-                  'correctPayment',
-                  'testType',
                   'payment.status',
+                  'testType',
                   'payment.balanceDue',
                   'screeningStatus',
                   'isComplete',
@@ -626,7 +625,7 @@ export const Clients: CollectionConfig = {
                 },
               },
               admin: {
-                defaultColumns: ['collectionDate', 'correctPayment', 'testType', 'payment.status', 'payment.balanceDue'],
+                defaultColumns: ['collectionDate', 'payment.status', 'testType', 'payment.balanceDue'],
                 description: 'Drug tests where this client still has a balance due.',
               },
             },
@@ -653,7 +652,7 @@ export const Clients: CollectionConfig = {
               collection: 'payments',
               on: 'relatedClient',
               admin: {
-                defaultColumns: ['collectedAt', 'correctPayment', 'amount', 'method', 'status', 'relatedDrugTest'],
+                defaultColumns: ['collectedAt', 'status', 'amount', 'method', 'relatedDrugTest'],
                 description: 'Payments received, including the related drug test when available.',
               },
             },

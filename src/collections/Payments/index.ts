@@ -26,10 +26,9 @@ export const Payments: CollectionConfig = {
       type: 'ui',
       label: 'Correction',
       admin: {
-        disableListColumn: false,
+        disableListColumn: true,
         components: {
           Field: '@/collections/Payments/CorrectPayment.client',
-          Cell: '@/collections/Payments/RecordCorrection.client#PaymentCorrectionCell',
         },
       },
     },
@@ -158,6 +157,7 @@ export const Payments: CollectionConfig = {
         { label: 'Refunded', value: 'refunded' },
       ],
       admin: {
+        components: { Cell: '@/collections/Payments/RecordCorrection.client#PaymentStatusCell' },
         description: 'Only posted payments count toward balances. Voided and refunded records stay for audit history.',
       },
     },
